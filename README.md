@@ -1,9 +1,7 @@
 # Anysearch实时联网搜索
 
-这是一个面向 AstrBot 的 Anysearch 原生搜索插件。插件直接调用 Anysearch JSON-RPC API，不依赖 Shell 工具，因此普通用户可以通过 Bot 正常触发搜索能力，而不需要管理员级命令执行权限。
+这是一个面向 AstrBot 的 Anysearch 原生搜索插件。
 
-- 作者：AgIzT
-- 仓库：https://github.com/AgIzT/astrbot_plugin_anysearch
 
 ## 插件优势
 
@@ -14,8 +12,6 @@
 - 无 Shell 依赖：核心功能由插件内异步 HTTP 客户端完成，不会要求用户具备 Shell 工具权限。
 
 ## 指令
-
-插件只暴露一个用户指令入口，避免在 AstrBot 指令页堆出过多子功能：
 
 ```text
 /anysearch 关键词
@@ -31,7 +27,7 @@
 
 ## LLM 工具
 
-插件会向 AstrBot 注册以下函数工具，供大模型在对话中自动调用：
+插件会向 AstrBot 注册以下函数工具，供LLM在对话中自动调用：
 
 - `anysearch_search`：通用实时联网搜索，适合新闻、事实、文档和网页资料检索。
 - `anysearch_extract`：提取公开网页的可读 Markdown 正文。
@@ -39,7 +35,7 @@
 
 ## 配置
 
-`api_key` 为可选项。留空时使用 Anysearch 匿名访问；如果你希望获得更稳定的额度，可以在配置界面填入 Anysearch API Key。
+`api_key` 为可选项。留空时仍可使用 Anysearch 匿名访问；如果你希望获得更稳定的额度，请在https://anysearch.com/console/api-keys获取Api后在配置界面填入 Anysearch API Key。
 
 ## 安全说明
 
