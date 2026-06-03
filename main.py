@@ -19,7 +19,7 @@ from .tools import (
 @register(
     "astrbot_plugin_anysearch",
     "AgIzT",
-    "Anysearch实时联网搜索：无需 Shell 权限，支持通用搜索、批量查询和网页正文提取。",
+    "Anysearch实时联网搜索插件为 AstrBot 提供免费的原生联网检索能力。它直接调用 Anysearch API，支持通用网页搜索、新闻与文档检索、批量查询和网页正文提取，适合让 Bot 在回答中获取更及时、更可靠、更稳定的外部信息。",
     "0.1.0",
     "https://github.com/AgIzT/astrbot_plugin_anysearch",
 )

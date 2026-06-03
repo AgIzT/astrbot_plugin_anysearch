@@ -2,7 +2,7 @@
   "api_key": {
     "type": "string",
     "description": "Anysearch API Key（可选）",
-    "hint": "留空时使用匿名访问。配置 API Key 后可获得更稳定的调用额度；可在 https://anysearch.com/console/api-keys 创建。",
+    "hint": "API 为可选项。留空时仍可使用有限的匿名访问；如果你希望获得更稳定的额度，请在 https://anysearch.com/console/api-keys 免费注册获取 API 后在配置界面填入 Anysearch API Key。",
     "default": ""
   }
 }
