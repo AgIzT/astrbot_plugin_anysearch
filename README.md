@@ -35,7 +35,7 @@
 
 ## 配置
 
-`api_key` 为可选项。留空时仍可使用 Anysearch 匿名访问；如果你希望获得更稳定的额度，请在https://anysearch.com/console/api-keys获取Api后在配置界面填入 Anysearch API Key。
+`api_key` 为可选项。留空时仍可使用 Anysearch 匿名访问；如果你希望获得更稳定的额度，请在https://anysearch.com/console/api-keys 获取Api后在配置界面填入 Anysearch API Key。
 
 ## 安全说明
 
