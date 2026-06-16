@@ -167,8 +167,7 @@ class AnySearchPlugin(Star):
             items = [{"query": item} for item in _split_csv(queries)]
 
         if not items:
-            yield event.plain_result("错误：queries 至少需要包含一个查询。")
-            return
+            return "错误：queries 至少需要包含一个查询。"
 
         normalized = []
         for item in items[:5]:
@@ -192,12 +191,10 @@ class AnySearchPlugin(Star):
             normalized.append(payload)
 
         if not normalized:
-            yield event.plain_result("错误：queries 需要包含非空查询文本。")
-            return
+            return "错误：queries 需要包含非空查询文本。"
 
         try:
             result = await self.client.batch_search(normalized)
         except AnySearchError as exc:
-            yield event.plain_result(f"错误：{exc}")
-            return
-        yield event.plain_result(result)
+            return f"错误：{exc}"
+        return result
