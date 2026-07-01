@@ -20,7 +20,7 @@ from .tools import (
     "astrbot_plugin_anysearch",
     "AgIzT",
     "Anysearch实时联网搜索插件为 AstrBot 提供免费的原生联网检索能力。它直接调用 Anysearch API，支持通用网页搜索、新闻与文档检索、批量查询和网页正文提取，适合让 Bot 在回答中获取更及时、更可靠、更稳定的外部信息。",
-    "0.2.0",
+    "0.2.1",
     "https://github.com/AgIzT/astrbot_plugin_anysearch",
 )
 class AnySearchPlugin(Star):
@@ -28,6 +28,15 @@ class AnySearchPlugin(Star):
         super().__init__(context)
         self.config = config or {}
         self.client = AnySearchClient(api_key=str(self.config.get("api_key", "")))
+        self.command_result_chunk_size = self._get_command_result_chunk_size()
+        self.chunk_private_command_results = self._get_bool_config(
+            "chunk_private_command_results",
+            True,
+        )
+        self.chunk_group_command_results = self._get_bool_config(
+            "chunk_group_command_results",
+            False,
+        )
         self.tools = [
             AnySearchSearchTool(client=self.client),
             AnySearchExtractTool(client=self.client),
@@ -84,7 +93,8 @@ class AnySearchPlugin(Star):
         except AnySearchError as exc:
             yield event.plain_result(f"AnySearch 搜索失败：{exc}")
             return
-        yield event.plain_result(result)
+        for item in self._plain_results(event, result):
+            yield item
 
     def _usage_text(self) -> str:
         return (
@@ -94,6 +104,88 @@ class AnySearchPlugin(Star):
             "/anysearch batch 关键词1,关键词2,关键词3\n"
             "中文别名：/搜索 关键词"
         )
+
+    def _get_bool_config(self, key: str, default: bool) -> bool:
+        value = self.config.get(key, default)
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            return value.strip().lower() in {"1", "true", "yes", "on", "启用", "开启"}
+        return bool(value)
+
+    def _get_command_result_chunk_size(self) -> int:
+        value = self.config.get("command_result_chunk_size", 1200)
+        try:
+            chunk_size = int(value)
+        except (TypeError, ValueError):
+            return 1200
+        if chunk_size <= 0:
+            return 0
+        return max(300, min(chunk_size, 1400))
+
+    def _split_plain_text(self, text: str) -> list[str]:
+        chunk_size = self.command_result_chunk_size
+        if chunk_size <= 0 or len(text) <= chunk_size:
+            return [text]
+
+        limit = max(100, chunk_size - 16)
+        chunks: list[str] = []
+        current = ""
+
+        def flush_current() -> None:
+            nonlocal current
+            stripped = current.strip()
+            if stripped:
+                chunks.append(stripped)
+            current = ""
+
+        for paragraph in text.split("\n\n"):
+            if not paragraph:
+                continue
+
+            if len(paragraph) > limit:
+                flush_current()
+                for line in paragraph.splitlines(keepends=True):
+                    while len(line) > limit:
+                        segment = line[:limit].strip()
+                        if segment:
+                            chunks.append(segment)
+                        line = line[limit:]
+                    if not line.strip():
+                        continue
+                    if len(current) + len(line) > limit:
+                        flush_current()
+                    current += line
+                continue
+
+            separator = "\n\n" if current else ""
+            if len(current) + len(separator) + len(paragraph) > limit:
+                flush_current()
+            current = f"{current}{separator}{paragraph}" if current else paragraph
+
+        flush_current()
+        if len(chunks) <= 1:
+            return chunks or [text]
+        total = len(chunks)
+        return [f"[{index}/{total}]\n{chunk}" for index, chunk in enumerate(chunks, 1)]
+
+    def _should_split_command_result(self, event: AstrMessageEvent, text: str) -> bool:
+        if self.command_result_chunk_size <= 0:
+            return False
+        if len(text) <= self.command_result_chunk_size:
+            return False
+        if event.get_platform_name() != "aiocqhttp":
+            return False
+        if event.get_group_id():
+            return self.chunk_group_command_results
+        return self.chunk_private_command_results
+
+    def _plain_results(self, event: AstrMessageEvent, text: str):
+        if not self._should_split_command_result(event, text):
+            yield event.plain_result(text)
+            return
+        for chunk in self._split_plain_text(text):
+            yield event.plain_result(chunk)
 
     async def _handle_extract(
         self,
@@ -114,7 +206,8 @@ class AnySearchPlugin(Star):
         except AnySearchError as exc:
             yield event.plain_result(f"AnySearch 提取失败：{exc}")
             return
-        yield event.plain_result(result)
+        for item in self._plain_results(event, result):
+            yield item
 
     async def _handle_batch(
         self,
@@ -134,7 +227,8 @@ class AnySearchPlugin(Star):
         except AnySearchError as exc:
             yield event.plain_result(f"AnySearch 批量搜索失败：{exc}")
             return
-        yield event.plain_result(result)
+        for item in self._plain_results(event, result):
+            yield item
 
     @filter.llm_tool(name="anysearch_batch_search")
     async def anysearch_batch_search(

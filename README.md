@@ -36,6 +36,12 @@
 
 `api_key` 为可选项。留空时仍可使用 Anysearch 匿名访问；如果你希望获得更稳定的额度，请在https://anysearch.com/console/api-keys 获取Api后在配置界面填入 Anysearch API Key。
 
+`command_result_chunk_size` 控制长结果分段长度，默认 `1200`。直接使用 `/anysearch`、`/anysearch extract` 或 `/anysearch batch` 时，单条结果超过这个长度才会按下面的开关分段发送；填写 `0` 表示不分段。
+
+`chunk_private_command_results` 控制私聊长结果自动分段，默认开启，仅对 OneBot v11/NapCat 私聊生效。在该环境下，AstrBot 默认会把超过 `platform_settings.forward_threshold` 的长文本包装成合并转发消息；如果协议端无法发送私聊合并转发，可能出现 `send_private_forward_msg`、`发送转发消息`、`retcode=1200` 一类报错。保持默认私聊分段即可避开大多数情况。
+
+`chunk_group_command_results` 控制群聊长结果自动分段，默认关闭，避免长搜索结果在群聊里拆成多条造成刷屏。只有在群聊合并转发也不可用时才建议开启；否则让 AstrBot 继续按全局 `platform_settings.forward_threshold` 处理长消息更适合群聊。
+
 ## 安全说明
 
 搜索关键词和待提取的 URL 会发送到 `https://api.anysearch.com/mcp`。请不要用本插件查询密码、私人文档、商业机密或其他敏感信息。
