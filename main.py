@@ -234,7 +234,7 @@ class AnySearchPlugin(Star):
     async def anysearch_batch_search(
         self,
         event: AstrMessageEvent,
-        queries: str,
+        queries: str | list | tuple | None = None,
         max_results: int = 5,
         freshness: str = "",
         content_types: str = "",
@@ -248,17 +248,25 @@ class AnySearchPlugin(Star):
             content_types(string): 可选。逗号分隔的内容类型，如 web,news,doc。
         """
         _ = event
-        try:
-            parsed = json.loads(queries)
-            if isinstance(parsed, list):
-                items = [
-                    item if isinstance(item, dict) else {"query": str(item)}
-                    for item in parsed
-                ]
-            else:
-                items = [{"query": str(parsed)}]
-        except json.JSONDecodeError:
-            items = [{"query": item} for item in _split_csv(queries)]
+        if isinstance(queries, str):
+            try:
+                parsed = json.loads(queries)
+            except json.JSONDecodeError:
+                parsed = _split_csv(queries)
+        elif isinstance(queries, (list, tuple)):
+            parsed = list(queries)
+        elif queries is None:
+            return "错误：queries 不能为空，需要提供 JSON 数组、逗号分隔的字符串或字符串数组。"
+        else:
+            return "错误：queries 需要是 JSON 数组、逗号分隔的字符串或字符串数组。"
+
+        if isinstance(parsed, list):
+            items = [
+                item if isinstance(item, dict) else {"query": str(item)}
+                for item in parsed
+            ]
+        else:
+            items = [{"query": str(parsed)}]
 
         if not items:
             return "错误：queries 至少需要包含一个查询。"
