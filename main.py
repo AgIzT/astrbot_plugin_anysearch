@@ -1,17 +1,15 @@
-import json
-
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 from astrbot.core.star.filter.command import GreedyStr
 
+from .batch import parse_batch_queries
 from .client import AnySearchClient, AnySearchError
 from .tools import (
     AnySearchExtractTool,
     AnySearchSearchTool,
     _clamp_max_results,
     _normalize_content_types,
-    _split_csv,
     is_safe_http_url,
 )
 
@@ -20,7 +18,7 @@ from .tools import (
     "astrbot_plugin_anysearch",
     "AgIzT",
     "Anysearch实时联网搜索插件为 AstrBot 提供免费的原生联网检索能力。它直接调用 Anysearch API，支持通用网页搜索、新闻与文档检索、批量查询和网页正文提取，适合让 Bot 在回答中获取更及时、更可靠、更稳定的外部信息。",
-    "0.3",
+    "0.3.1",
     "https://github.com/AgIzT/astrbot_plugin_anysearch",
 )
 class AnySearchPlugin(Star):
@@ -214,13 +212,16 @@ class AnySearchPlugin(Star):
         event: AstrMessageEvent,
         queries: str,
     ):
-        items = _split_csv(queries)
+        # Only JSON arrays have special meaning in a chat command.
+        items = parse_batch_queries(
+            queries if queries.lstrip().startswith("[") else queries.split(",")
+        )
         if not items:
             yield event.plain_result("用法：/anysearch batch 关键词1,关键词2,关键词3")
             return
         query_objects = [
-            {"query": item, "max_results": _clamp_max_results(3)}
-            for item in items[:5]
+            {"query": item["query"], "max_results": _clamp_max_results(3)}
+            for item in items
         ]
         try:
             result = await self.client.batch_search(query_objects)
@@ -248,36 +249,19 @@ class AnySearchPlugin(Star):
             content_types(string): 可选。逗号分隔的内容类型，如 web,news,doc。
         """
         _ = event
-        if isinstance(queries, str):
-            try:
-                parsed = json.loads(queries)
-            except json.JSONDecodeError:
-                parsed = _split_csv(queries)
-        elif isinstance(queries, (list, tuple)):
-            parsed = list(queries)
-        elif queries is None:
+        if queries is None:
             return "错误：queries 不能为空，需要提供 JSON 数组、逗号分隔的字符串或字符串数组。"
-        else:
+        if not isinstance(queries, (str, list, tuple)):
             return "错误：queries 需要是 JSON 数组、逗号分隔的字符串或字符串数组。"
 
-        if isinstance(parsed, list):
-            items = [
-                item if isinstance(item, dict) else {"query": str(item)}
-                for item in parsed
-            ]
-        else:
-            items = [{"query": str(parsed)}]
-
+        items = parse_batch_queries(queries)
         if not items:
-            return "错误：queries 至少需要包含一个查询。"
+            return "错误：queries 至少需要包含一个非空查询。"
 
         normalized = []
-        for item in items[:5]:
-            query = str(item.get("query", "")).strip()
-            if not query:
-                continue
+        for item in items:
             payload = {
-                "query": query,
+                "query": item["query"],
                 "max_results": _clamp_max_results(
                     item.get("max_results", max_results)
                 ),
@@ -291,9 +275,6 @@ class AnySearchPlugin(Star):
             if item_content_types:
                 payload["content_types"] = item_content_types
             normalized.append(payload)
-
-        if not normalized:
-            return "错误：queries 需要包含非空查询文本。"
 
         try:
             result = await self.client.batch_search(normalized)
